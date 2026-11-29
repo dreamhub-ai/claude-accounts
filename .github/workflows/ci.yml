@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Actions are referenced by a version tag. Pin them to a commit SHA if you fork this for a stricter policy.
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/privacy-check.sh
+
+  # The mod API types are written by Claude Code when it loads the mod.
+  # That step is behind an early-access flag and needs a signed-in Claude.
+  # CI has no secrets, so the TypeScript typecheck is skipped here.
+  # The plugin validate and test commands need a Claude Code install.
+  # They run when the CLI can be installed on the runner.
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin test .
