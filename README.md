@@ -99,7 +99,7 @@ All sessions share the settings.
 
 ## How switching works
 
-- One session is the leader. The leader checks the limits.
+- One session runs background checks and auto-switches. In any session, **Check now** or `/accounts refresh` checks all saved accounts and reports how many returned a reading.
 - The room of an account is the smaller room of its two windows.
 - When two accounts have the same room, the account higher in the list wins.
 - An account that you leave out of auto-switch is never picked.

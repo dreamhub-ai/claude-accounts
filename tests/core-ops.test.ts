@@ -1221,6 +1221,28 @@ test('accounts: probes', async () => {
   expect(l.accounts.find(a => a.label === 'work')?.probe?.ok).toBe(true)
 })
 
+test('a slow batch preserves a newer reading written by another session', async () => {
+  const w = new World()
+  await w.addAccount('a', 'first', { token: 'OK' })
+  await w.addAccount('b', 'second', { token: 'OK' })
+  const reply = apiHandler(w.host)
+  let calls = 0
+  w.host.fetchHandler = async (url, init) => {
+    if (++calls === 2) {
+      w.host.clock += 2000
+      await ops.probeOne(w.ctx, 'first')
+    } else if (calls === 3) {
+      return { status: 200, headers: { 'anthropic-ratelimit-unified-5h-utilization': '0.71' } }
+    }
+
+    return reply(url, init)
+  }
+  await ops.probeAll(w.ctx)
+  const state = await stateMod.load(w.ctx)
+  expect(state.probes.first?.fiveHour?.pct).toBe(71)
+  expect(state.probes.second?.fiveHour?.pct).toBe(42)
+})
+
 test('accounts: an expired key makes no request', async () => {
   const w = new World()
   await w.addAccount('a', 'work')

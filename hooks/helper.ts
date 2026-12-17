@@ -71,8 +71,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; code: string }
 
 // Hot reload resets module memory: durable state is restored in session.start
 let switching = false
-let ticking = false
-let tickStartedAt = 0
+let activeTick: { startedAt: number; manual: boolean } | null = null
 const TICK_WATCHDOG_MS = 5 * 60000 // a check that has run this long is stuck: let the next one start
 let seenSwitchAt = ''
 let seenInit = false
@@ -95,7 +94,7 @@ let queue: Promise<unknown> = Promise.resolve()
 
 export const resetModuleState = (): void => {
   switching = false
-  ticking = false
+  activeTick = null
   tokenActive = null
   tokenCancelledUpTo = tokenRunId
   tokenCancel = null
@@ -403,16 +402,23 @@ async function ruleInputs($: Engine, snap: AccountsSnapshot) {
   return { now, switchedAt, usages, blocked }
 }
 
-// Only the session that holds the lease probes and auto-switches. Saving the active login is also
-// done by ANY session that can open the keychain while a switch is waiting to reach the keychain,
-// whoever holds the lease (a background session that holds it cannot finish that switch).
+// Only the lease holder runs background checks and auto-switches. Any session can check on demand.
+// Any session with keychain access can still finish a pending switch.
 export async function tick($: Engine, kind: Tick): Promise<void> {
   const t0 = await $.clock.now()
-  if (ticking && t0 - tickStartedAt < TICK_WATCHDOG_MS) return
-  ticking = true
-  tickStartedAt = t0
-  if (kind === 'manual') await setView($, { checking: true })
+  // A click during a timer tick upgrades that check, even if it would otherwise skip probing.
+  if (activeTick && t0 - activeTick.startedAt < TICK_WATCHDOG_MS) {
+    if (kind === 'manual' && !activeTick.manual) {
+      activeTick.manual = true
+      await setView($, { checking: true })
+    }
+
+    return
+  }
+  const run = { startedAt: t0, manual: kind === 'manual' }
+  activeTick = run
   try {
+    if (run.manual) await setView($, { checking: true })
     const listed = await refreshList($)
     const s = await loadSettings($)
     const kcState = listed?.stores?.keychain ?? 'unknown'
@@ -422,8 +428,8 @@ export async function tick($: Engine, kind: Tick): Promise<void> {
     const lease = await call($, ctx => ops.lease(ctx, sessionId, Math.max(s.checkMinutes * 60 + 120, LEASE_TTL_MIN_SEC), false))
     const isLeader = lease.ok && lease.value.leader
     // Keep the saved copy of the active login current (tokens rotate; /login would lose the newest one).
-    if (isLeader || kind === 'manual' || needsKeychainSync) await mutate(() => call($, ctx => ops.saveActive(ctx)))
-    if (!isLeader) return
+    if (isLeader || run.manual || needsKeychainSync) await mutate(() => call($, ctx => ops.saveActive(ctx)))
+    if (!isLeader && !run.manual) return
 
     const snap0 = await read($, snapshot)
     const now0 = await $.clock.now()
@@ -433,19 +439,28 @@ export async function tick($: Engine, kind: Tick): Promise<void> {
     const checkMs = demo ? DEMO_TICK_MS : s.checkMinutes * 60000
     const isStale = !Number.isFinite(last) || now0 - last >= checkMs
     const isDue =
-      kind === 'manual' ||
+      run.manual ||
       (kind === 'timer' && isStale && sinceAttempt >= checkMs) ||
       (kind === 'live' && sinceAttempt >= MIN_FORCED_GAP_MS && now0 >= gate.backoffUntil)
     if (!isDue) return
 
-    await saveGate($, { ...gate, attemptAt: now0 })
+    if (isLeader) await saveGate($, { ...gate, attemptAt: now0 })
     const probed = await call($, ctx => ops.probeAll(ctx))
     if (!probed.ok) {
       await setError($, probed.code)
+      if (run.manual) $.ui.toast(friendlyError(probed.code))
 
       return
     }
     const snap = await refreshList($)
+    if (run.manual) {
+      const results = Object.values(probed.value.probes)
+      const count = results.filter(p => p.ok).length
+      if (!snap) $.ui.toast('Could not reload account limits.')
+      else if (!results.length) $.ui.toast('No saved accounts to check.')
+      else $.ui.toast(`Refreshed ${count} of ${results.length} accounts.` + (count < results.length ? ' See /accounts for details.' : ''))
+    }
+    if (!isLeader) return
     // The probe took a while: take the settings again, they may have changed meanwhile.
     const fresh = await loadSettings($)
     if (!snap || !fresh.auto) return
@@ -461,8 +476,10 @@ export async function tick($: Engine, kind: Tick): Promise<void> {
       await saveGate($, { attemptAt: now0, backoffUntil: now + NO_ROOM_BACKOFF_MS })
     }
   } finally {
-    ticking = false
-    if (kind === 'manual') await setView($, { checking: false })
+    if (activeTick === run) {
+      activeTick = null
+      if (run.manual) await setView($, { checking: false })
+    }
   }
 }
 

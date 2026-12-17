@@ -605,9 +605,11 @@ export async function probeAll(ctx: Ctx, kc?: Keychain): Promise<{ probes: Recor
   const now = stateMod.iso(await ctx.host.now())
   await stateMod.txn(ctx, s2 => {
     for (const [label, pr] of Object.entries(probes)) {
-      if (label in s2.accounts) s2.probes[label] = pr
+      // Another session may have refreshed this account while we checked the rest.
+      const saved = s2.probes[label]
+      if (label in s2.accounts && (!saved || saved.at <= pr.at)) s2.probes[label] = pr
     }
-    s2.lastProbeAt = now
+    if (!s2.lastProbeAt || s2.lastProbeAt < now) s2.lastProbeAt = now
   })
 
   return { probes, lastProbeAt: now }
