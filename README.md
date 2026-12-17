@@ -1,5 +1,7 @@
 # Claude Accounts
 
+Dreamhub maintains this fork of [Claude Accounts by Sahar Carmel](https://github.com/SaharCarmel/claude-accounts). It keeps the original plugin ID and uses the same local account store. Enable only one copy at a time.
+
 Claude Accounts is a mod for Claude Code. It shows how much room is left in the 5-hour limit and the weekly limit of each saved Claude account. It switches the Claude login of this machine to the account with the most room. You do everything with clicks.
 
 ![Claude Accounts: room-left bars for each account, an automatic switch when one is almost full, and Undo](docs/demo.gif)
@@ -50,7 +52,7 @@ A full bar means a lot of room left. The bar is green when there is plenty, ambe
 In Claude Code, type:
 
 ```
-/plugin install account-switcher --marketplace SaharCarmel/claude-accounts
+/plugin install account-switcher --marketplace dreamhub-ai/claude-accounts
 ```
 
 Answer `y` to add the marketplace. Then pick a scope. The plugin is called `account-switcher`; the repository is called `claude-accounts`.
@@ -58,7 +60,7 @@ Answer `y` to add the marketplace. Then pick a scope. The plugin is called `acco
 You can also use the shell:
 
 ```
-claude plugin install account-switcher --marketplace SaharCarmel/claude-accounts
+claude plugin install account-switcher --marketplace dreamhub-ai/claude-accounts
 ```
 
 In the desktop app, use + > Plugins > Add marketplace.
@@ -69,12 +71,20 @@ To check that it loaded, start a new session and type `/accounts`. If the comman
 
 1. Click the band, or type `/accounts`.
 2. Press **Save this account**. This saves the account that you are signed in to now.
-3. To add the next account, press **Add account**. Claude opens its own sign-in. Sign in as the other account. Claude Accounts sees the new login, saves it, and then opens your browser one time to get the limit key. The limit key is a one-year key that lets Claude Accounts read your limits. Use the same claude.ai account in the browser. If the key does not match the account, Claude Accounts refuses it and stores nothing.
+3. To add the next account, press **Add account**. Claude opens its own sign-in. Sign in as the other account. Claude Accounts sees the new login, saves it, and then opens your browser one time to get the limit key. The limit key is a one-year key that lets Claude Accounts read your limits. Use the same claude.ai account in the browser. Claude Accounts checks the organization. Two accounts in the same organization can pass this check, so verify the email shown in the browser.
 
    On a computer with no screen or browser, press **Copy link** and open the link on another computer. If the page shows a code, paste the code in the **Code** box in the pane and press Enter.
 4. The new account appears as a card.
 
 If a step fails, the pane shows one line that says what happened and a **Try again** button.
+
+## Check limits and replace a key
+
+Choose **Check now** in Overview or run `/accounts refresh` from any session. The completion message shows how many accounts returned a reading. An account at its limit can still return a valid reading.
+
+If two accounts report the same nonzero usage pattern and reset times for both windows twice in a row, their cards show a warning. This can happen by coincidence. The warning does not change auto-switching.
+
+To correct a key, open **…** on the account card and choose **Replace limit key**. Verify the email in the browser before approving. Use a separate browser profile if necessary. Your existing key stays in place until verification succeeds. A card with no key shows **Get limit key**.
 
 ## Auto-switch and Undo
 

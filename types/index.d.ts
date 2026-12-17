@@ -7,6 +7,7 @@ export type AccountsProbe = {
   status: string | null
   fiveHour: AccountsWindow | null
   week: AccountsWindow | null
+  matchedLabels?: string[]
   representativeClaim: string | null
   resetsAt: string | null
   error: { code: string; message: string } | null

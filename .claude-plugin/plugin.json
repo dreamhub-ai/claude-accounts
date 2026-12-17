@@ -1,12 +1,12 @@
 {
   "name": "account-switcher",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "Shows the 5-hour and weekly limits of each of your Claude accounts above the prompt and switches Claude Code to the account with the most room.",
   "types": "./types/index.d.ts",
   "license": "MIT",
   "author": {
     "name": "Sahar Carmel"
   },
-  "homepage": "https://github.com/SaharCarmel/claude-accounts",
-  "repository": "https://github.com/SaharCarmel/claude-accounts"
+  "homepage": "https://github.com/dreamhub-ai/claude-accounts",
+  "repository": "https://github.com/dreamhub-ai/claude-accounts"
 }

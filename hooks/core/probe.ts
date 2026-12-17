@@ -6,7 +6,7 @@ import { PINNED_API_BASE } from './config'
 import { fail } from './errors'
 import { iso } from './state'
 
-const VERSION = '2.0.5'
+const VERSION = '2.0.6'
 const STATUSES = ['allowed', 'allowed_warning', 'rejected']
 const PREFIX = 'anthropic-ratelimit-unified-'
 
@@ -71,6 +71,40 @@ export function parseHeaders(statusCode: number | null, headers: Record<string, 
   }
 
   return res
+}
+
+// Compare complete limit readings only. Coincidences are possible, so the result only
+// drives a warning. Never use it for identity checks or switching decisions.
+function usageKey(p: Probe | undefined): string | null {
+  if (!p?.ok || !p.fiveHour || !p.week) return null
+  const { fiveHour: five, week } = p
+  if (!Number.isFinite(five.pct) || !Number.isFinite(week.pct) || !five.resetsAt || !week.resetsAt) return null
+  if (five.pct === 0 && week.pct === 0) return null
+  if (!(Date.parse(five.resetsAt) > Date.parse(p.at) && Date.parse(week.resetsAt) > Date.parse(p.at))) return null
+
+  return JSON.stringify([five.pct, five.resetsAt, week.pct, week.resetsAt])
+}
+
+export function markRepeatedMatches(previous: Record<string, Probe>, current: Record<string, Probe>): void {
+  const groups = new Map<string, string[]>()
+  for (const [label, reading] of Object.entries(current)) {
+    const prior = previous[label]
+    if (!prior || prior.at >= reading.at) continue
+    const before = usageKey(prior)
+    const after = usageKey(reading)
+    if (!before || !after) continue
+    const key = before + '/' + after
+    const group = groups.get(key) ?? []
+    group.push(label)
+    groups.set(key, group)
+  }
+  for (const labels of groups.values()) {
+    if (labels.length < 2) continue
+    for (const label of labels) {
+      const reading = current[label]
+      if (reading) reading.matchedLabels = labels.filter(other => other !== label)
+    }
+  }
 }
 
 export function errorProbe(nowMs: number, code: string, message: string): Probe {

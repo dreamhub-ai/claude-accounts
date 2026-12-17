@@ -3,6 +3,17 @@
 All notable changes to this project are in this file.
 The format follows Keep a Changelog.
 
+## 2.0.6 - 2026-12-17
+
+### Added
+- Manual checks report how many accounts returned a reading.
+- Account cards warn when usage and reset times match across two consecutive readings.
+- The account menu lets you replace a working limit key without removing the account.
+
+### Fixed
+- **Check now** and `/accounts refresh` work in any session, including during a background check. Only the session that holds the lease runs automatic switches.
+- A slow batch preserves newer readings and results from keys replaced during the check.
+
 ## 2.0.5 - 2026-11-29
 
 ### Added

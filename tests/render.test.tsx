@@ -177,9 +177,24 @@ test('renders the band and the pane with fake data', async ($, on) => {
   await seed($, snapshotOf(accounts, 'work', now), { menu: 'home' })
   const mn = await $.ui.mount({ ...PANE(68, 'dock'), surface: 'terminal' })
   const mnText = toText((await mn.drawn()) as Node)
-  for (const w of ['Rename', 'Remove']) expect(mnText).toContain(w)
+  for (const w of ['Rename', 'Replace limit key', 'Remove']) expect(mnText).toContain(w)
   out.push('=== PANE menu 68 ===', mnText)
   await mn.unmount()
+
+  const matched = accounts.map((a, i) => ({
+    ...a,
+    probe: i < 2 ? { ...probe(now, 28, 65), matchedLabels: [i === 0 ? 'home' : 'work'] } : null,
+  }))
+  await seed($, snapshotOf(matched, 'work', now))
+  const warning = await $.ui.mount({ ...PANE(68, 'dock'), surface: 'terminal' })
+  const text = toText((await warning.drawn()) as Node)
+  expect(text).toContain('Usage and resets matched Home twice in a row')
+  expect(text).toContain('Usage and resets matched Work twice in a row')
+  await warning.unmount()
+  await seed($, snapshotOf([matched[0]!, accounts[1]!], 'work', now))
+  const replaced = await $.ui.mount({ ...PANE(68, 'dock'), surface: 'terminal' })
+  expect(toText((await replaced.drawn()) as Node)).not.toContain('Usage and resets matched')
+  await replaced.unmount()
 
   const notice: AccountsNotice = { from: 'work', to: 'home', fromName: 'Work', toName: 'Home', at: new Date(now).toISOString(), reason: 'Work is at 91%' }
   await seed($, snapshotOf(accounts, 'home', now), {}, DEFAULT_SETTINGS, null, null, notice)

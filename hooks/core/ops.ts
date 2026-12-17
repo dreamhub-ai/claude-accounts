@@ -30,13 +30,13 @@ import { makeKeychain, vaultDir } from './filestore'
 import * as journal from './journal'
 import { buildAddLine, LINE_LIMIT } from './keychain'
 import { withClaudeLocks, withOwnLock } from './locks'
-import { demoProbe, errorProbe, probeToken, probeTokenOrg } from './probe'
+import { demoProbe, errorProbe, markRepeatedMatches, probeToken, probeTokenOrg } from './probe'
 import { findClaude } from './setupToken'
 import * as stateMod from './state'
 import * as stores from './stores'
 import { PREV, SAVED, TOKEN, Vault } from './vault'
 
-export const VERSION = '2.0.5'
+export const VERSION = '2.0.6'
 
 const LABEL_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/
 const TOKEN_DAYS = 365
@@ -604,11 +604,16 @@ export async function probeAll(ctx: Ctx, kc?: Keychain): Promise<{ probes: Recor
   for (const label of Object.keys(st.accounts).sort()) probes[label] = await probeLabel(ctx, vault, label)
   const now = stateMod.iso(await ctx.host.now())
   await stateMod.txn(ctx, s2 => {
+    const fresh: Record<string, Probe> = {}
     for (const [label, pr] of Object.entries(probes)) {
-      // Another session may have refreshed this account while we checked the rest.
+      // Another session may have refreshed this account or replaced its key during the batch.
       const saved = s2.probes[label]
-      if (label in s2.accounts && (!saved || saved.at <= pr.at)) s2.probes[label] = pr
+      const account = s2.accounts[label]
+      if (!account || account.tokenCreatedAt !== st.accounts[label]?.tokenCreatedAt) continue
+      if (!saved || saved.at <= pr.at) fresh[label] = pr
     }
+    markRepeatedMatches(s2.probes, fresh)
+    Object.assign(s2.probes, fresh)
     if (!s2.lastProbeAt || s2.lastProbeAt < now) s2.lastProbeAt = now
   })
 

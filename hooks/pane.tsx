@@ -278,6 +278,8 @@ export async function renderPane($: Engine, e: RenderInput<'Pane'>) {
     const isBusy = busyLabel === l
     const chips = accountChips(a, u, now, isBusy)
     const probeError = a.probe?.error ?? null
+    // Require a mutual match so removing a card or replacing its key clears both warnings.
+    const matches = accounts.filter(other => other.label !== l && a.probe?.matchedLabels?.includes(other.label) && other.probe?.matchedLabels?.includes(l))
     const idx = accounts.findIndex(x => x.label === l)
     const many = accounts.length > 1
     const isRenaming = v.renaming === l
@@ -322,6 +324,9 @@ export async function renderPane($: Engine, e: RenderInput<'Pane'>) {
               ))}
             </Box>
           )}
+          {matches.length > 0 && (
+            <Text color="warning">{`Usage and resets matched ${matches.map(other => other.name).join(', ')} twice in a row. Check the browser login for this limit key.`}</Text>
+          )}
           {probeError !== null && <Text dimColor>{friendlyError(probeError.code)}</Text>}
           {flashLine(`card-${l}`)}
           {keyNeeded && !noReading && (
@@ -340,6 +345,9 @@ export async function renderPane($: Engine, e: RenderInput<'Pane'>) {
               {many && idx > 0 && <Button key={`up-${l}`} label="Move up" onPress={() => moveAccount($, l, -1)} />}
               {many && idx < accounts.length - 1 && <Button key={`down-${l}`} label="Move down" onPress={() => moveAccount($, l, 1)} />}
               <Button key={`auto-${l}`} label={a.autoSwitch ? 'Leave out of auto-switch' : 'Include in auto-switch'} onPress={() => setAutoSwitch($, l, !a.autoSwitch)} />
+              {a.hasToken && !flowIsOn && add === null && (
+                <Button key={`replace-key-${l}`} label="Replace limit key" onPress={() => startToken($, l)} />
+              )}
               <Button key={`remove-${l}`} label="Remove" variant="secondary" onPress={() => setView($, { removing: l, renaming: null, menu: null })} />
             </Box>
           )}
@@ -389,6 +397,7 @@ export async function renderPane($: Engine, e: RenderInput<'Pane'>) {
         {flow !== null && flow.phase !== 'verifying' && (
           <Box flexDirection="column" rowGap={1}>
             <Text>{`Finish signing in in your browser. Use the claude.ai account ${flowAccount?.email ?? flowName}.`}</Text>
+            {flowAccount?.hasToken && <Text dimColor>Your current key stays in place until the new key passes verification.</Text>}
             <Progress label="Waiting for the browser" />
             {flow.url !== null && (
               <Box flexDirection="column">

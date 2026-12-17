@@ -3,14 +3,14 @@
   "name": "claude-accounts",
   "description": "Claude Accounts: limits of each of your Claude accounts above the prompt, and a one-click switch to the one with the most room.",
   "owner": {
-    "name": "Sahar Carmel"
+    "name": "Dreamhub"
   },
   "plugins": [
     {
       "name": "account-switcher",
       "source": "./",
       "description": "Shows 5-hour and weekly limits for each of your Claude accounts above the prompt and switches this machine's Claude login to the account with the most room.",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "category": "productivity"
     }
   ]

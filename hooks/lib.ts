@@ -101,6 +101,7 @@ const toProbe = (v: unknown): AccountsProbe | null => {
     status: str(v.status),
     fiveHour: toWindow(v.fiveHour),
     week: toWindow(v.week),
+    ...(Array.isArray(v.matchedLabels) ? { matchedLabels: v.matchedLabels.filter((label): label is string => typeof label === 'string' && LABEL_RE.test(label)) } : {}),
     representativeClaim: str(v.representativeClaim),
     resetsAt: str(v.resetsAt),
     error,

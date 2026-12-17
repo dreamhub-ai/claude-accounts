@@ -1221,6 +1221,60 @@ test('accounts: probes', async () => {
   expect(l.accounts.find(a => a.label === 'work')?.probe?.ok).toBe(true)
 })
 
+test('two matching checks flag only the accounts whose usage and resets track together', async () => {
+  const w = new World()
+  for (const label of ['one', 'two', 'three']) {
+    await w.addAccount(label, label, { token: null })
+    await w.putToken(label, TOKENS.OK)
+  }
+  let pct = '0.17'
+  const reset = Math.floor(w.host.clock / 1000) + 3600
+  const headers = {
+    'anthropic-ratelimit-unified-5h-reset': String(reset),
+    'anthropic-ratelimit-unified-7d-reset': String(reset + 86400),
+    'anthropic-ratelimit-unified-7d-utilization': '0.51',
+  }
+  w.host.fetchHandler = () => ({ status: 200, headers: { ...headers, 'anthropic-ratelimit-unified-5h-utilization': pct } })
+  await ops.probeAll(w.ctx)
+  expect(w.state().probes.one?.matchedLabels).toBeUndefined()
+  w.host.clock += 60000
+  pct = '0.19'
+  await ops.probeAll(w.ctx)
+  expect(w.state().probes.one?.matchedLabels).toEqual(['three', 'two'])
+  expect(w.state().probes.two?.matchedLabels).toEqual(['one', 'three'])
+  w.host.clock += 60000
+  await w.putToken('two', TOKENS.LIMIT)
+  w.host.fetchHandler = (_, init) => ({
+    status: 200,
+    headers: {
+      ...headers,
+      'anthropic-ratelimit-unified-5h-utilization': pct,
+      'anthropic-ratelimit-unified-5h-reset': String(reset + (init.headers.authorization?.includes('LIMIT') ? 60 : 0)),
+    },
+  })
+  await ops.probeAll(w.ctx)
+  expect(w.state().probes.one?.matchedLabels).toEqual(['three'])
+  expect(w.state().probes.two?.matchedLabels).toBeUndefined()
+  w.host.clock += 60000
+  w.host.fetchHandler = null
+  await ops.probeAll(w.ctx)
+  expect(w.state().probes.one?.matchedLabels).toBeUndefined()
+})
+
+test('a failed replacement preserves the working key and the saved login', async () => {
+  const w = new World()
+  await w.addAccount('a', 'work')
+  const before = await w.pieces('work')
+  const wrong = 'FAKE-TOKEN-OK-ORG-wrong'
+  expect((await fails(ops.storeToken(w.ctx, 'work', 'org-a', wrong, 'a@example.test', true, null))).code).toBe('wrong_account')
+  expect(await w.pieces('work')).toEqual(before)
+  const right = 'FAKE-TOKEN-OK-ORG-a'
+  await ops.storeToken(w.ctx, 'work', 'org-a', right, 'a@example.test', true, null)
+  const after = await w.pieces('work')
+  expect(after[TOKEN]).not.toEqual(before[TOKEN])
+  expect({ ...after, [TOKEN]: before[TOKEN] }).toEqual(before)
+})
+
 test('a slow batch preserves a newer reading written by another session', async () => {
   const w = new World()
   await w.addAccount('a', 'first', { token: 'OK' })
@@ -1524,7 +1578,7 @@ test('file store: a key lives in the vault and the probe reads it', async () => 
 test('file store: doctor', async () => {
   const w = await fileTwo()
   const d = await ops.doctor(w.ctx)
-  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.5'])
+  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.6'])
 })
 
 // ======================================================================================
