@@ -9,6 +9,15 @@ import type { RuleUsage } from './lib'
 import { cellBar, isLimitHit, roomPct, roomTone, usageOf } from './lib'
 
 const HINT = ' · click for details'
+// Wide rows spell out each limit, as /usage does; narrower rows fall back to the bars.
+const SESSION = 'Session '
+const WEEKLY = 'Weekly '
+const WINDOW_SEP = ' · '
+const LABELED_STEPS: { name: number; hint: boolean }[] = [
+  { name: 12, hint: true },
+  { name: 12, hint: false },
+  { name: 8, hint: false },
+]
 // Tries these in order: names shrink, the hint goes, then the bars get shorter.
 const CELL_STEPS = [6, 4, 3]
 const NAME_STEPS: { name: number; hint: boolean }[] = [
@@ -84,19 +93,18 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
 
     return roomPct(used)
   }
-  // The room left as a number after a bar, or nothing with no reading.
-  const pctText = (a: AccountsAccount, used: number | undefined): string => {
+  const leftText = (a: AccountsAccount, used: number | undefined): string => {
     const left = leftOf(a, used)
 
-    return left === null ? '' : ` ${left}%`
+    return left === null ? '--' : `${left}% left`
   }
-  const pctWidth = (a: AccountsAccount): number => {
+  const labeledWidth = (a: AccountsAccount): number => {
     const u = usageFor(a.label)
 
-    return pctText(a, u?.fivePct).length + pctText(a, u?.weekPct).length
+    return SESSION.length + leftText(a, u?.fivePct).length + WINDOW_SEP.length + WEEKLY.length + leftText(a, u?.weekPct).length
   }
-  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number, pct = false): number => {
-    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + cells + 1 + cells + (pct ? pctWidth(a) : 0))
+  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number, labeled = false): number => {
+    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + (labeled ? labeledWidth(a) : cells + 1 + cells))
     const sep = (list.length - 1) * 3
 
     return body.reduce((x, y) => x + y, 0) + sep + (more > 0 ? ` · +${more} more`.length : 0) + (hint ? HINT.length : 0)
@@ -107,20 +115,23 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
   let cells = 3
   let nameW = 5
   let hint = false
-  let pct = false
+  let labeled = false
   let found = false
-  // Numbers first, while the hint still fits. Without room for both, the band falls back to bars only.
-  for (const withPct of [true, false]) {
-    for (const c of CELL_STEPS) {
-      for (const step of NAME_STEPS) {
-        if (withPct && !step.hint) continue
-        if (!found && widthOf(snap.accounts, c, step.name, step.hint, 0, withPct) <= cols) {
-          found = true
-          cells = c
-          nameW = step.name
-          hint = step.hint
-          pct = withPct
-        }
+  for (const step of LABELED_STEPS) {
+    if (!found && widthOf(snap.accounts, 0, step.name, step.hint, 0, true) <= cols) {
+      found = true
+      labeled = true
+      nameW = step.name
+      hint = step.hint
+    }
+  }
+  for (const c of CELL_STEPS) {
+    for (const step of NAME_STEPS) {
+      if (!found && widthOf(snap.accounts, c, step.name, step.hint, 0) <= cols) {
+        found = true
+        cells = c
+        nameW = step.name
+        hint = step.hint
       }
     }
   }
@@ -142,12 +153,14 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
     const left = leftOf(a, used)
     if (left === null) return <Text dimColor>{'▱'.repeat(cells)}</Text>
 
-    return (
-      <Text>
-        <Text color={roomTone(left)}>{cellBar(left, cells)}</Text>
-        {pct && <Text dimColor>{pctText(a, used)}</Text>}
-      </Text>
-    )
+    return <Text color={roomTone(left)}>{cellBar(left, cells)}</Text>
+  }
+
+  const labeledLeft = (a: AccountsAccount, used: number | undefined) => {
+    const left = leftOf(a, used)
+    if (left === null) return <Text dimColor>{leftText(a, used)}</Text>
+
+    return <Text color={roomTone(left)}>{leftText(a, used)}</Text>
   }
 
   const parts = shown.map((a, i) => {
@@ -155,13 +168,25 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
 
     return (
       <Text key={`band-${a.label}`}>
-        {i > 0 && <Text dimColor> · </Text>}
+        {i > 0 && <Text dimColor>{labeled ? ' │ ' : ' · '}</Text>}
         <Text color={a.isActive ? 'claude' : undefined} dimColor={!a.isActive}>{a.isActive ? '● ' : '○ '}</Text>
         <Text bold={a.isActive}>{short(a.name, nameW)}</Text>
         <Text> </Text>
-        {bars(a, u?.fivePct)}
-        <Text> </Text>
-        {bars(a, u?.weekPct)}
+        {labeled ? (
+          <Text>
+            <Text dimColor>{SESSION}</Text>
+            {labeledLeft(a, u?.fivePct)}
+            <Text dimColor>{WINDOW_SEP}</Text>
+            <Text dimColor>{WEEKLY}</Text>
+            {labeledLeft(a, u?.weekPct)}
+          </Text>
+        ) : (
+          <Text>
+            {bars(a, u?.fivePct)}
+            <Text> </Text>
+            {bars(a, u?.weekPct)}
+          </Text>
+        )}
         {busyLabel === a.label && <Text color="warning">…</Text>}
       </Text>
     )

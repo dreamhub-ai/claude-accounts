@@ -20,10 +20,16 @@ The recording uses mock accounts. To record it again, run `demo/record.sh`.
 
 ## What it looks like
 
-The band above the prompt. Each account has two small bars: 5-hour and week. A full bar means much room. The number after a bar is the room left. On a narrow screen the band shows bars only. Click the band to open the pane.
+The band above the prompt. On a wide screen it spells out the room left in each limit. Session is the 5-hour limit, as in `/usage`. Click the band to open the pane.
 
 ```text
-● Work ▰▰▰▰▱▱ 62% ▰▱▱▱▱▱ 15% · ○ Personal ▰▰▰▰▰▰ 98% ▰▰▰▰▰▱ 85% · click for details
+● Work Session 62% left · Weekly 15% left │ ○ Personal Session 98% left · Weekly 85% left · click for details
+```
+
+On a narrower screen each account has two small bars instead: 5-hour and week. A full bar means much room.
+
+```text
+● Work ▰▰▰▰▱▱ ▰▱▱▱▱▱ · ○ Personal ▰▰▰▰▰▰ ▰▰▰▰▰▱ · click for details
 ```
 
 The Overview in the pane:

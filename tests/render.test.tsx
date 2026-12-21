@@ -148,10 +148,19 @@ test('renders the band and the pane with fake data', async ($, on) => {
   const bandText = toText((await band.drawn()) as Node)
   expect(bandText).toContain('Work')
   expect(bandText).toContain('click for details')
-  for (const w of ['38%', '59%', '92%', '80%']) expect(bandText).toContain(w)
   expect(await band.findAll({ type: 'Button' })).not.toHaveLength(0)
   out.push('=== BAND ===', bandText)
   await band.unmount()
+
+  // A wide row spells out each limit, so the numbers are never bare.
+  await seed($, snapshotOf(accounts, 'work', now))
+  COLS = 140
+  const wide = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 140 }, surface: 'terminal' })
+  const wideText = toText((await wide.drawn()) as Node)
+  for (const w of ['Session 38% left · Weekly 59% left', 'Session 92% left · Weekly 80% left', 'Session -- · Weekly --']) expect(wideText).toContain(w)
+  for (const l of wideText.split('\n')) expect([...l].length).toBeLessThanOrEqual(140)
+  out.push('=== BAND wide ===', wideText)
+  await wide.unmount()
 
   // The band is one line per account at any width: no line may be wider than the dock.
   for (const cols of [50, 60, 70, 80]) {
