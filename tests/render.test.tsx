@@ -148,6 +148,7 @@ test('renders the band and the pane with fake data', async ($, on) => {
   const bandText = toText((await band.drawn()) as Node)
   expect(bandText).toContain('Work')
   expect(bandText).toContain('click for details')
+  for (const w of ['38%', '59%', '92%', '80%']) expect(bandText).toContain(w)
   expect(await band.findAll({ type: 'Button' })).not.toHaveLength(0)
   out.push('=== BAND ===', bandText)
   await band.unmount()

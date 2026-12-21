@@ -3,6 +3,11 @@
 All notable changes to this project are in this file.
 The format follows Keep a Changelog.
 
+## Unreleased
+
+### Added
+- The band shows the room left as a number after each bar, for example `▰▰▱▱ 38%`. When the row is too narrow for the numbers and the hint, the band shows bars only, as before.
+
 ## 2.0.6 - 2026-12-17
 
 ### Added

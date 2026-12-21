@@ -84,8 +84,19 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
 
     return roomPct(used)
   }
-  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number): number => {
-    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + cells + 1 + cells)
+  // The room left as a number after a bar, or nothing with no reading.
+  const pctText = (a: AccountsAccount, used: number | undefined): string => {
+    const left = leftOf(a, used)
+
+    return left === null ? '' : ` ${left}%`
+  }
+  const pctWidth = (a: AccountsAccount): number => {
+    const u = usageFor(a.label)
+
+    return pctText(a, u?.fivePct).length + pctText(a, u?.weekPct).length
+  }
+  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number, pct = false): number => {
+    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + cells + 1 + cells + (pct ? pctWidth(a) : 0))
     const sep = (list.length - 1) * 3
 
     return body.reduce((x, y) => x + y, 0) + sep + (more > 0 ? ` · +${more} more`.length : 0) + (hint ? HINT.length : 0)
@@ -96,14 +107,20 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
   let cells = 3
   let nameW = 5
   let hint = false
+  let pct = false
   let found = false
-  for (const c of CELL_STEPS) {
-    for (const step of NAME_STEPS) {
-      if (!found && widthOf(snap.accounts, c, step.name, step.hint, 0) <= cols) {
-        found = true
-        cells = c
-        nameW = step.name
-        hint = step.hint
+  // Numbers first, while the hint still fits. Without room for both, the band falls back to bars only.
+  for (const withPct of [true, false]) {
+    for (const c of CELL_STEPS) {
+      for (const step of NAME_STEPS) {
+        if (withPct && !step.hint) continue
+        if (!found && widthOf(snap.accounts, c, step.name, step.hint, 0, withPct) <= cols) {
+          found = true
+          cells = c
+          nameW = step.name
+          hint = step.hint
+          pct = withPct
+        }
       }
     }
   }
@@ -125,7 +142,12 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
     const left = leftOf(a, used)
     if (left === null) return <Text dimColor>{'▱'.repeat(cells)}</Text>
 
-    return <Text color={roomTone(left)}>{cellBar(left, cells)}</Text>
+    return (
+      <Text>
+        <Text color={roomTone(left)}>{cellBar(left, cells)}</Text>
+        {pct && <Text dimColor>{pctText(a, used)}</Text>}
+      </Text>
+    )
   }
 
   const parts = shown.map((a, i) => {

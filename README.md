@@ -20,10 +20,10 @@ The recording uses mock accounts. To record it again, run `demo/record.sh`.
 
 ## What it looks like
 
-The band above the prompt. Each account has two small bars: 5-hour and week. A full bar means much room. Click the band to open the pane.
+The band above the prompt. Each account has two small bars: 5-hour and week. A full bar means much room. The number after a bar is the room left. On a narrow screen the band shows bars only. Click the band to open the pane.
 
 ```text
-● Work ▰▰▰▰▱▱ ▰▱▱▱▱▱ · ○ Personal ▰▰▰▰▰▰ ▰▰▰▰▰▱ · click for details
+● Work ▰▰▰▰▱▱ 62% ▰▱▱▱▱▱ 15% · ○ Personal ▰▰▰▰▰▰ 98% ▰▰▰▰▰▱ 85% · click for details
 ```
 
 The Overview in the pane:
