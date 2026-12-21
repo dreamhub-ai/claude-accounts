@@ -1,5 +1,6 @@
 // The one real Host, over $.process / $.fs / $.http / $.clock. A thin mapping: every command is
-// a fixed program with argv; values never go inside a shell string. Secrets go on stdin only.
+// a fixed program with argv; values never go inside a shell string. Secrets go on stdin, except
+// the one oversized-item keychain write described in core/keychain.ts.
 import type { EngineInterface } from 'claude-code'
 
 import type { FetchInit, FetchResult, FileInfo, Host, Platform, RunOptions, RunResult, SpawnChunk, SpawnEnd, SpawnHandle } from './types'

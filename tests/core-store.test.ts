@@ -111,6 +111,27 @@ test('a value that is too long runs no security call', async () => {
   expect(host.calls.length).toBe(0)
 })
 
+test('a Claude item over the stdin line limit is written with -X in argv and reads back exactly', async () => {
+  const { host, ctx } = mk()
+  const kc = new SecurityKeychain(ctx)
+  const text = JSON.stringify({ claudeAiOauth: { accessToken: 'FAKE-ACCESS-big' }, mcpOAuth: { s: 'é' + 'm'.repeat(3000) } })
+  await kc.writeClaudeItemText(text)
+  // escaped as é exactly as on the stdin line, so the same JSON comes back
+  expect(JSON.parse((await kc.claudeItemRaw()) ?? 'null')).toEqual(JSON.parse(text))
+  const call = host.calls.find(c => c.argv[1] === 'add-generic-password')
+  expect(call?.argv.slice(0, 7)).toEqual(['/usr/bin/security', 'add-generic-password', '-U', '-a', ctx.cfg.claudeAccount, '-s', ctx.cfg.claudeService])
+  expect(call?.argv[7]).toBe('-X')
+  expect(call?.argv.includes('-w')).toBe(false)
+  expect(call?.stdin ?? null).toBeNull()
+})
+
+test('a saved-account piece over the stdin line limit is still refused with no security call', async () => {
+  const { host, ctx } = mk()
+  const kc = new SecurityKeychain(ctx)
+  expect(await codeOf(kc.pieceWriteRaw('work', 'claudeAiOauth', 'x'.repeat(3000)))).toBe('too_long')
+  expect(host.calls.length).toBe(0)
+})
+
 test('swapAccount', () => {
   const cfg: JsonObject = { a: 1, modelAccessCache: {}, oauthAccount: { x: 1 }, projects: { p: 1 }, clientDataCache: 5 }
   const { obj, cleared } = swapAccount(cfg, { x: 2 })

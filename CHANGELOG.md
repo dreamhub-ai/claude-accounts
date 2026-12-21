@@ -3,6 +3,11 @@
 All notable changes to this project are in this file.
 The format follows Keep a Changelog.
 
+## 2.0.7 - 2026-12-21
+
+### Fixed
+- Switching works when the Claude Code login holds many MCP connector logins. Before, the switch stopped with "That is too long" because the login no longer fit on one `security` input line. Now the mod writes that one item, and the undo copy of it, with the value in a program argument, as Claude Code itself does. SECURITY.md describes the exception.
+
 ## 2.0.6 - 2026-12-17
 
 ### Added

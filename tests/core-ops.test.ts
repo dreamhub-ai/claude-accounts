@@ -395,16 +395,60 @@ test('switch h: a sealed login is refused', async () => {
   expect(w.kRaw()).toBe(raw)
 })
 
-test('switch i: a login too long for the keychain line is refused before any write', async () => {
+test('switch i: a login too long even for the argv write is refused before any write', async () => {
   const w = new World()
   await w.addAccount('b', 'personal', { item: loginOf('b', { pad: 1500 }) })
   const aItem = fullItem('a')
-  aItem.bigUnknown = 'y'.repeat(300)
+  aItem.bigUnknown = 'y'.repeat(300000) // the item and its undo copy are over the argv cap too
   await w.addAccount('a', 'work', { item: aItem })
   const raw = w.kRaw()
   const json = w.jsonRaw()
   expect((await fails(sw(w, 'personal'))).code).toBe('too_long')
   expect([w.kRaw(), w.jsonRaw()]).toEqual([raw, json])
+})
+
+test('switch i2: an item over the stdin line limit because of connector logins still switches', async () => {
+  const w = await switchTwo()
+  const big = fullItem('a')
+  big.mcpOAuth = { srv: { accessToken: 'FAKE-MCP-BIG-' + 'm'.repeat(2400) } }
+  w.seedClaude(big, oaOf('a'))
+  const r = await sw(w, 'personal')
+  expect([r.from, r.to, r.unchanged]).toEqual(['work', 'personal', false])
+  const after = w.k() as JsonObject
+  expect(after.mcpOAuth).toEqual(big.mcpOAuth)
+  expect(after.claudeAiOauth).toEqual(fullItem('b').claudeAiOauth)
+})
+
+const bigItemTwo = async (): Promise<{ w: World; big: JsonObject }> => {
+  const w = await switchTwo()
+  const big = fullItem('a')
+  big.mcpOAuth = { srv: { accessToken: 'FAKE-MCP-BIG-' + 'm'.repeat(2400) } }
+  w.seedClaude(big, oaOf('a'))
+
+  return { w, big }
+}
+
+test('switch i3: an oversized item is restored exactly when the switch fails and is undone', async () => {
+  const { w } = await bigItemTwo()
+  const [kBefore, jBefore] = [w.kRaw(), w.jsonRaw()]
+  w.cfg.fault = 'json_write'
+  expect((await fails(sw(w, 'personal'))).code).toBe('rolled_back')
+  expect([w.kRaw(), w.jsonRaw()]).toEqual([kBefore, jBefore])
+  expect(w.host.keychain.has(w.host.kcKey(w.cfg.keychain, SVC, '_undo:item'))).toBe(false)
+})
+
+test('switch i4: a killed switch of an oversized item is undone exactly by the next run', async () => {
+  const { w } = await bigItemTwo()
+  const [kBefore, jBefore] = [w.kRaw(), w.jsonRaw()]
+  w.cfg.fault = 'crash_after_item_verify'
+  await crashes(sw(w, 'personal'))
+  expect(w.kRaw()).not.toBe(kBefore)
+  w.cfg.fault = null
+  w.age()
+  await ops.saveActive(w.ctx)
+  expect([w.kRaw(), w.jsonRaw()]).toEqual([kBefore, jBefore])
+  expect(w.host.fileText(w.cfg.stateDir + '/journal.json')).toBeNull()
+  expect(w.host.keychain.has(w.host.kcKey(w.cfg.keychain, SVC, '_undo:item'))).toBe(false)
 })
 
 test('switch j: both stores are written', async () => {
@@ -1578,7 +1622,7 @@ test('file store: a key lives in the vault and the probe reads it', async () => 
 test('file store: doctor', async () => {
   const w = await fileTwo()
   const d = await ops.doctor(w.ctx)
-  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.6'])
+  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.7'])
 })
 
 // ======================================================================================

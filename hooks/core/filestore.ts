@@ -8,7 +8,7 @@
 import { MAX_SECRET_FILE, writeSecretFile } from './claudefiles'
 import { fail } from './errors'
 import { SecurityKeychain } from './keychain'
-import type { Config, Ctx, ItemState, Keychain } from './types'
+import type { Config, Ctx, ItemState, Keychain, WriteOptions } from './types'
 
 const LABEL = /^[a-z0-9_][a-z0-9_-]{0,63}$/
 
@@ -107,10 +107,10 @@ export class FileKeychain extends SecurityKeychain {
     return pieces ? (pieces[piece] ?? null) : null
   }
 
-  override async write(service: string, account: string, text: string): Promise<void> {
+  override async write(service: string, account: string, text: string, opts: WriteOptions = {}): Promise<void> {
     await this.tick()
     if (!this.ours(service)) {
-      if (this.sec) return this.sec.write(service, account, text)
+      if (this.sec) return this.sec.write(service, account, text, opts)
       fail('unsupported', 'This system has no keychain.')
     }
     const [label, piece] = this.split(account)

@@ -27,7 +27,8 @@ function sameAccount(a: unknown, b: unknown): boolean {
 export async function begin(ctx: Ctx, kc: Keychain, rec: JournalRecord, kRaw: string | null, fRaw: string | null): Promise<void> {
   await ctx.host.mkdirp(ctx.cfg.stateDir, 0o700)
   const s = rec.stores
-  if (s.keychain.touched && kRaw !== null) await kc.write(ctx.cfg.storeService, UNDO_ACCOUNT, kRaw)
+  // The undo copy is the Claude Code login item itself, so it may be over the line limit too.
+  if (s.keychain.touched && kRaw !== null) await kc.write(ctx.cfg.storeService, UNDO_ACCOUNT, kRaw, { argvOverLimit: true })
   if (s.file.touched && fRaw !== null) await writeSecretFile(ctx, undoFile(ctx), fRaw)
   await writeAtomic(ctx, journalPath(ctx), JSON.stringify(rec))
 }

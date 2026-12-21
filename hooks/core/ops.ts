@@ -28,7 +28,7 @@ import { faultAt } from './config'
 import { fail, HelperError, SimulatedCrash } from './errors'
 import { makeKeychain, vaultDir } from './filestore'
 import * as journal from './journal'
-import { buildAddLine, LINE_LIMIT } from './keychain'
+import { fitsKeychain } from './keychain'
 import { withClaudeLocks, withOwnLock } from './locks'
 import { demoProbe, errorProbe, markRepeatedMatches, probeToken, probeTokenOrg } from './probe'
 import { findClaude } from './setupToken'
@@ -36,7 +36,7 @@ import * as stateMod from './state'
 import * as stores from './stores'
 import { PREV, SAVED, TOKEN, Vault } from './vault'
 
-export const VERSION = '2.0.6'
+export const VERSION = '2.0.7'
 
 const LABEL_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/
 const TOKEN_DAYS = 365
@@ -752,8 +752,8 @@ async function switchLocked(ctx: Ctx, kc: Keychain, vault: Vault, locks: Locks, 
   if (writeK) {
     newK = mergeLogin(rK.state === 'present' && rK.item ? rK.item : {}, targetLogin)
     kText = stores.dumpItem(newK)
-    const line = buildAddLine(cfg.claudeAccount, cfg.claudeService, kText, cfg.keychain)
-    if (new TextEncoder().encode(line).length > LINE_LIMIT) fail('too_long', 'The combined login is too long to write safely to the keychain.')
+    const undoFits = rK.state !== 'present' || fitsKeychain(journal.UNDO_ACCOUNT, cfg.storeService, rK.raw ?? '', cfg.keychain)
+    if (!fitsKeychain(cfg.claudeAccount, cfg.claudeService, kText, cfg.keychain) || !undoFits) fail('too_long', 'The combined login is too long to write safely to the keychain.')
   }
   if (writeF) {
     newF = mergeLogin(rF.state === 'present' && rF.item ? rF.item : {}, targetLogin)
@@ -982,8 +982,7 @@ async function sync(ctx: Ctx, kc: Keychain, st: State, label: string, rK: StoreR
       if ((await host.now()) > deadline) fail('internal', 'The switch took too long.')
       if (r.name === 'keychain') {
         const text = stores.dumpItem(newItem)
-        const line = buildAddLine(cfg.claudeAccount, cfg.claudeService, text, cfg.keychain)
-        if (new TextEncoder().encode(line).length > LINE_LIMIT) continue
+        if (!fitsKeychain(cfg.claudeAccount, cfg.claudeService, text, cfg.keychain)) continue
         await kc.writeClaudeItemText(text)
         await verifyK(kc, newItem)
       } else {

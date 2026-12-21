@@ -6,7 +6,7 @@ import { PINNED_API_BASE } from './config'
 import { fail } from './errors'
 import { iso } from './state'
 
-const VERSION = '2.0.6'
+const VERSION = '2.0.7'
 const STATUSES = ['allowed', 'allowed_warning', 'rejected']
 const PREFIX = 'anthropic-ratelimit-unified-'
 

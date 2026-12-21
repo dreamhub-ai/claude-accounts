@@ -6,8 +6,10 @@
 // hooks/helper.ts   the mod's actions and atoms; calls core directly. The UI imports only from it.
 //
 // Secrets (refresh tokens, setup-tokens, the keychain item) live in local variables of core
-// functions only. They never go into argv, an error message, a returned result, $.store, $.state,
-// $.ui.log or a toast. They reach `security` and `sh` on stdin only.
+// functions only. They never go into an error message, a returned result, $.store, $.state,
+// $.ui.log or a toast. They reach `security` and `sh` on stdin. One exception, as Claude Code
+// does: a Claude Code login item over the `security -i` line limit, and the undo copy of it a
+// switch keeps, are written in argv as hex (see core/keychain.ts). Nothing else goes in argv.
 import type { EngineInterface } from 'claude-code'
 
 import type {
@@ -195,6 +197,10 @@ export type JsonObject = { [k: string]: Json }
 
 export type ItemState = 'present' | 'absent' | 'unreachable' | 'unknown' | 'unsupported'
 
+// argvOverLimit: a value over the `security -i` line limit is written in argv instead of refused.
+// Only for the Claude Code login item and the undo copy of it.
+export type WriteOptions = { argvOverLimit?: boolean }
+
 // The macOS keychain over /usr/bin/security, or (storeKind 'file') the private vault files.
 // Same surface for both.
 export interface Keychain {
@@ -202,7 +208,7 @@ export interface Keychain {
   // Called before every store call (keeps held Claude locks fresh). null when none.
   beforeCall: (() => Promise<void>) | null
   read(service: string, account: string): Promise<string | null>
-  write(service: string, account: string, text: string): Promise<void>
+  write(service: string, account: string, text: string, opts?: WriteOptions): Promise<void>
   delete(service: string, account: string): Promise<void>
   itemState(service: string, account: string): Promise<ItemState>
   claudeItemState(): Promise<ItemState>
@@ -219,6 +225,7 @@ export interface Keychain {
 //   LINE_LIMIT = 4032
 //   escapeAscii(text): string
 //   buildAddLine(account, service, text, keychain: string | null): string
+//   ARGV_HEX_LIMIT, buildAddArgv(...): string[], fitsKeychain(...): boolean
 //   class SecurityKeychain implements Keychain   (constructor(ctx))
 // core/filestore.ts exports:
 //   vaultDir(cfg): string
@@ -577,7 +584,7 @@ export type DoctorResult = {
 }
 
 // core/ops.ts exports these (kc optional: makeKeychain(ctx) when left out), plus checkLabel,
-// makeLabel, saveLogins, VERSION = '2.0.6'. Every function throws HelperError on refusal.
+// makeLabel, saveLogins, VERSION = '2.0.7'. Every function throws HelperError on refusal.
 export type OpsModule = {
   listAccounts: (ctx: Ctx, kc?: Keychain) => Promise<ListResult>
   status: (ctx: Ctx, kc?: Keychain) => Promise<StatusResult>
