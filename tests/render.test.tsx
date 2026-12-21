@@ -152,15 +152,32 @@ test('renders the band and the pane with fake data', async ($, on) => {
   out.push('=== BAND ===', bandText)
   await band.unmount()
 
-  // A wide row spells out each limit, so the numbers are never bare.
+  // With rows to spare, each account gets its own line with its limits spelled out.
+  const bandLines = bandText.split('\n')
+  for (const [name, usage] of [['Work', 'Session 38% left · Weekly 59% left'], ['Home', 'Session 92% left · Weekly 80% left'], ['Spare', 'Session -- · Weekly --']]) {
+    expect(bandLines.some(l => l.includes(name!) && l.includes(usage!))).toBe(true)
+  }
+
+  // With one row, a wide band keeps the labels on one line.
   await seed($, snapshotOf(accounts, 'work', now))
   COLS = 140
-  const wide = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 140 }, surface: 'terminal' })
+  const wide = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 140, maxRows: 1 }, surface: 'terminal' })
   const wideText = toText((await wide.drawn()) as Node)
+  expect(wideText.split('\n')).toHaveLength(1)
   for (const w of ['Session 38% left · Weekly 59% left', 'Session 92% left · Weekly 80% left', 'Session -- · Weekly --']) expect(wideText).toContain(w)
-  for (const l of wideText.split('\n')) expect([...l].length).toBeLessThanOrEqual(140)
-  out.push('=== BAND wide ===', wideText)
+  expect([...wideText].length).toBeLessThanOrEqual(140)
+  out.push('=== BAND wide one row ===', wideText)
   await wide.unmount()
+
+  // With one row and little width, the band falls back to the bars.
+  await seed($, snapshotOf(accounts, 'work', now))
+  COLS = 80
+  const tight = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 80, maxRows: 1 }, surface: 'terminal' })
+  const tightText = toText((await tight.drawn()) as Node)
+  expect(tightText).toContain('▰')
+  expect(tightText).not.toContain('Session')
+  out.push('=== BAND tight one row ===', tightText)
+  await tight.unmount()
 
   // The band is one line per account at any width: no line may be wider than the dock.
   for (const cols of [50, 60, 70, 80]) {

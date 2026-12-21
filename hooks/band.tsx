@@ -13,6 +13,8 @@ const HINT = ' · click for details'
 const SESSION = 'Session '
 const WEEKLY = 'Weekly '
 const WINDOW_SEP = ' · '
+const STACK_MAX = 4
+const STACK_NAME_MAX = 24
 const LABELED_STEPS: { name: number; hint: boolean }[] = [
   { name: 12, hint: true },
   { name: 12, hint: false },
@@ -163,6 +165,45 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
     return <Text color={roomTone(left)}>{leftText(a, used)}</Text>
   }
 
+  // One line per account, the usage beside each name, while the rows allow it.
+  const longest = Math.max(...snap.accounts.map(a => Array.from(a.name).length))
+  let stackW = 0
+  let stackHint = false
+  const stackFits = (w: number, h: boolean): boolean =>
+    snap.accounts.every((a, i) => 2 + w + 2 + labeledWidth(a) + (i === 0 && h ? HINT.length : 0) <= cols)
+  if (snap.accounts.length <= STACK_MAX && rows >= snap.accounts.length) {
+    for (const w of [Math.min(longest, STACK_NAME_MAX), 12, 8]) {
+      for (const h of [true, false]) {
+        if (stackW === 0 && stackFits(w, h)) {
+          stackW = w
+          stackHint = h
+        }
+      }
+    }
+  }
+  const stacked = stackW > 0
+
+  const stackRows = snap.accounts.map((a, i) => {
+    const u = usageFor(a.label)
+
+    return (
+      <Button plain key={`band-row-${a.label}`} onPress={open}>
+        <Text>
+          <Text color={a.isActive ? 'claude' : undefined} dimColor={!a.isActive}>{a.isActive ? '● ' : '○ '}</Text>
+          <Text bold={a.isActive}>{short(a.name, stackW).padEnd(stackW)}</Text>
+          <Text>{'  '}</Text>
+          <Text dimColor>{SESSION}</Text>
+          {labeledLeft(a, u?.fivePct)}
+          <Text dimColor>{WINDOW_SEP}</Text>
+          <Text dimColor>{WEEKLY}</Text>
+          {labeledLeft(a, u?.weekPct)}
+          {busyLabel === a.label && <Text color="warning">…</Text>}
+          {i === 0 && stackHint && <Text dimColor>{HINT}</Text>}
+        </Text>
+      </Button>
+    )
+  })
+
   const parts = shown.map((a, i) => {
     const u = usageFor(a.label)
 
@@ -204,13 +245,17 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
           <Button key="band-dismiss" label="×" onPress={() => dismissSwitchNotice($)} />
         </Box>
       )}
-      <Button plain key="band-row" onPress={open}>
-        <Text>
-          {parts}
-          {more > 0 && <Text dimColor>{` · +${more} more`}</Text>}
-          {hint && <Text dimColor>{HINT}</Text>}
-        </Text>
-      </Button>
+      {stacked
+        ? stackRows
+        : (
+          <Button plain key="band-row" onPress={open}>
+            <Text>
+              {parts}
+              {more > 0 && <Text dimColor>{` · +${more} more`}</Text>}
+              {hint && <Text dimColor>{HINT}</Text>}
+            </Text>
+          </Button>
+        )}
       {addRow !== null && rows >= 2 && addRow}
       {snap.activeUnsaved && rows >= 2 && (
         <Button plain key="band-unsaved" onPress={open}>

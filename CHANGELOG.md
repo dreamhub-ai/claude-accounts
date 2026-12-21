@@ -6,7 +6,7 @@ The format follows Keep a Changelog.
 ## Unreleased
 
 ### Added
-- On a wide screen the band spells out the room left in each limit, for example `Session 38% left · Weekly 59% left`. On a narrower screen it shows the bars, as before.
+- The band shows each account on its own line with the room left in each limit, for example `● Work  Session 38% left · Weekly 59% left`. With one line only it puts the accounts side by side, and on a narrow screen it shows the bars, as before.
 
 ## 2.0.6 - 2026-12-17
 
