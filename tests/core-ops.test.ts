@@ -462,6 +462,17 @@ test('switch i5: an oversized item with non-ASCII text is reported restored when
   expect(w.k()).toEqual(big)
 })
 
+test('switch i6: a restore that reads back as invalid JSON is not reported as restored', async () => {
+  const w = await switchTwo()
+  const item = fullItem('a')
+  w.seedClaude(item, oaOf('a'))
+  // a pretty-printed original: its newlines are escaped outside any string on the way back in
+  w.host.keychain.set(w.kcKey, JSON.stringify(item, null, 2))
+  w.cfg.fault = 'json_write'
+  expect((await fails(sw(w, 'personal'))).code).toBe('rollback_failed')
+  expect(w.host.fileText(w.cfg.stateDir + '/journal.json')).not.toBeNull()
+})
+
 test('switch j: both stores are written', async () => {
   const w = await switchTwo()
   w.putF(fullItem('a'))
