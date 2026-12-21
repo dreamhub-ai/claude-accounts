@@ -197,7 +197,8 @@ export type JsonObject = { [k: string]: Json }
 
 export type ItemState = 'present' | 'absent' | 'unreachable' | 'unknown' | 'unsupported'
 
-// argvOverLimit: a value over the `security -i` line limit is written in argv instead of refused.
+// argvOverLimit: a value over the `security -i` line limit is written in argv instead of refused,
+// and a JSON value's tab, newline and carriage return are written as spaces so it stays valid JSON.
 // Only for the Claude Code login item and the undo copy of it.
 export type WriteOptions = { argvOverLimit?: boolean }
 

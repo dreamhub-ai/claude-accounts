@@ -451,6 +451,42 @@ test('switch i4: a killed switch of an oversized item is undone exactly by the n
   expect(w.host.keychain.has(w.host.kcKey(w.cfg.keychain, SVC, '_undo:item'))).toBe(false)
 })
 
+test('switch i5: an oversized item with non-ASCII text is reported restored when the switch is undone', async () => {
+  const w = await switchTwo()
+  const big = fullItem('a')
+  big.mcpOAuth = { 'café': { accessToken: 'FAKE-MCP-BIG-é' + 'm'.repeat(2400) } }
+  w.seedClaude(big, oaOf('a'))
+  w.cfg.fault = 'json_write'
+  // the keychain stores é as é, so the restored text differs from the original but is the same login
+  expect((await fails(sw(w, 'personal'))).code).toBe('rolled_back')
+  expect(w.k()).toEqual(big)
+})
+
+test('switch i6: a pretty-printed original is restored as valid JSON when the switch is undone', async () => {
+  const w = await switchTwo()
+  const item = fullItem('a')
+  w.seedClaude(item, oaOf('a'))
+  w.host.keychain.set(w.kcKey, JSON.stringify(item, null, 2))
+  w.cfg.fault = 'json_write'
+  expect((await fails(sw(w, 'personal'))).code).toBe('rolled_back')
+  expect(w.k()).toEqual(item)
+  expect(w.host.fileText(w.cfg.stateDir + '/journal.json')).toBeNull()
+})
+
+test('switch i7: a pretty-printed original is restored as valid JSON by the next run after a crash', async () => {
+  const w = await switchTwo()
+  const item = fullItem('a')
+  w.seedClaude(item, oaOf('a'))
+  w.host.keychain.set(w.kcKey, JSON.stringify(item, null, 2))
+  w.cfg.fault = 'crash_after_item_verify'
+  await crashes(sw(w, 'personal'))
+  w.cfg.fault = null
+  w.age()
+  await ops.saveActive(w.ctx)
+  expect(w.k()).toEqual(item)
+  expect(w.host.fileText(w.cfg.stateDir + '/journal.json')).toBeNull()
+})
+
 test('switch j: both stores are written', async () => {
   const w = await switchTwo()
   w.putF(fullItem('a'))

@@ -115,7 +115,11 @@ export class SecurityKeychain implements Keychain {
     return fail('keychain_error', 'The keychain could not be read (' + classify(r.stderr) + ').')
   }
 
-  async write(service: string, account: string, text: string, opts: WriteOptions = {}): Promise<void> {
+  async write(service: string, account: string, value: string, opts: WriteOptions = {}): Promise<void> {
+    // The Claude Code login item and its undo copy can be pretty-printed. In valid JSON a literal tab,
+    // newline or carriage return can only be whitespace between values, and escapeAscii would turn it
+    // into \u00XX outside any string. Write it as a space instead, so the item stays the same valid JSON.
+    const text = opts.argvOverLimit && isJson(value) ? value.replace(/[\t\n\r]/g, ' ') : value
     const keychain = this.ctx.cfg.keychain
     const line = buildAddLine(account, service, text, keychain)
     let r: { exitCode: number; stdout: string; stderr: string }

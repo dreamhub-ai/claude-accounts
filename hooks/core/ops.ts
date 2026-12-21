@@ -885,7 +885,16 @@ async function rollback(ctx: Ctx, kc: Keychain, rK: StoreRead, rF: StoreRead, wr
         ok = (await kc.claudeItemRaw()) === null
       } else {
         await kc.writeClaudeItemText(rK.raw ?? '')
-        ok = (await kc.claudeItemRaw()) === rK.raw
+        // the keychain keeps non-ASCII as \uXXXX, so the text can differ: compare the parsed login,
+        // and count a readback that is not valid JSON as not restored
+        const back = await kc.claudeItemRaw()
+        let restored: JsonObject | null = null
+        try {
+          restored = back === null ? null : parseItem(back)
+        } catch {
+          restored = null
+        }
+        ok = restored !== null && (rK.item ? sameJson(restored, rK.item) : back === rK.raw)
       }
       if (!ok) parts.push('login item')
     } catch (e) {
