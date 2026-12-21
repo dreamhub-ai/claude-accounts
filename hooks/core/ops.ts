@@ -28,7 +28,7 @@ import { faultAt } from './config'
 import { fail, HelperError, SimulatedCrash } from './errors'
 import { makeKeychain, vaultDir } from './filestore'
 import * as journal from './journal'
-import { fitsKeychain } from './keychain'
+import { escapeAscii, fitsKeychain } from './keychain'
 import { withClaudeLocks, withOwnLock } from './locks'
 import { demoProbe, errorProbe, markRepeatedMatches, probeToken, probeTokenOrg } from './probe'
 import { findClaude } from './setupToken'
@@ -885,7 +885,9 @@ async function rollback(ctx: Ctx, kc: Keychain, rK: StoreRead, rF: StoreRead, wr
         ok = (await kc.claudeItemRaw()) === null
       } else {
         await kc.writeClaudeItemText(rK.raw ?? '')
-        ok = (await kc.claudeItemRaw()) === rK.raw
+        // the keychain keeps non-ASCII as \uXXXX, so compare the stored form of both
+        const back = await kc.claudeItemRaw()
+        ok = back !== null && escapeAscii(back) === escapeAscii(rK.raw ?? '')
       }
       if (!ok) parts.push('login item')
     } catch (e) {

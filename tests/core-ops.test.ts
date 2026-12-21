@@ -451,6 +451,17 @@ test('switch i4: a killed switch of an oversized item is undone exactly by the n
   expect(w.host.keychain.has(w.host.kcKey(w.cfg.keychain, SVC, '_undo:item'))).toBe(false)
 })
 
+test('switch i5: an oversized item with non-ASCII text is reported restored when the switch is undone', async () => {
+  const w = await switchTwo()
+  const big = fullItem('a')
+  big.mcpOAuth = { 'café': { accessToken: 'FAKE-MCP-BIG-é' + 'm'.repeat(2400) } }
+  w.seedClaude(big, oaOf('a'))
+  w.cfg.fault = 'json_write'
+  // the keychain stores é as é, so the restored text differs from the original but is the same login
+  expect((await fails(sw(w, 'personal'))).code).toBe('rolled_back')
+  expect(w.k()).toEqual(big)
+})
+
 test('switch j: both stores are written', async () => {
   const w = await switchTwo()
   w.putF(fullItem('a'))
