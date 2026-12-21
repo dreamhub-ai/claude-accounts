@@ -8,6 +8,7 @@ The format follows Keep a Changelog.
 ### Fixed
 - Switching works when the Claude Code login holds many MCP connector logins. Before, the switch stopped with "That is too long" because the login no longer fit on one `security` input line. Now the mod writes that one item, and the undo copy of it, with the value in a program argument, as Claude Code itself does. SECURITY.md describes the exception.
 - A switch that fails and is undone no longer reports "could not be fully restored" when the Claude Code login holds non-ASCII text. The keychain keeps that text escaped, so the check now compares the login itself, and a restored item that is not valid JSON still counts as not restored.
+- Undoing a switch, or finishing one that was cut short, restores a pretty-printed Claude Code login as valid JSON. Before, its line breaks were written as `\u000a` outside any string, and the restored item could not be read.
 
 ## 2.0.6 - 2026-12-17
 
