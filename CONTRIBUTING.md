@@ -47,7 +47,7 @@ The screen does not say "demo". The mod writes one line to the debug log when de
 
 - Never run the tests against real logins. A test that needs a keychain uses a throwaway keychain in a temp folder and passes it to every `security` call.
 - Never run `claude setup-token` or `/login` in a test. Use the fake host.
-- Never put a secret in a program argument, a log line, `$.store` or `$.state`.
+- Never put a secret in a program argument, a log line, `$.store` or `$.state`. The one exception is in `hooks/core/keychain.ts`: a Claude Code login item over the `security -i` line limit, and its undo copy, are written in argv. Do not use `argvOverLimit` for anything else.
 - Run `.github/scripts/privacy-check.sh` before you open a pull request.
 
 To make `docs/demo.gif` again, run `demo/record.sh`. It needs tmux, asciinema and agg. It uses mock accounts and private tmux servers only.

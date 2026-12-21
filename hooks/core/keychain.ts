@@ -1,10 +1,15 @@
-// The macOS keychain over /usr/bin/security. Secrets reach it on stdin only (`security -i`),
-// never in argv. The first line of a write is length-checked before any process starts.
+// The macOS keychain over /usr/bin/security. Secrets reach it on stdin (`security -i`), and the
+// line is length-checked before any process starts. One exception, the same one Claude Code makes:
+// the Claude Code login item (and the undo copy of it a switch keeps) can be over the `-i` line
+// limit when it holds connector logins. Those two writes then pass the value in argv, as hex.
+// Every other write stays on stdin and is refused when it does not fit.
 import { fail } from './errors'
 import { SECURITY_BIN, diag, isLockedAnswer } from './config'
-import type { Ctx, ItemState, Json, Keychain } from './types'
+import type { Ctx, ItemState, Json, Keychain, WriteOptions } from './types'
 
 export const LINE_LIMIT = 4032
+// The longest hex value passed in argv, well under the 1 MiB argument space of macOS.
+export const ARGV_HEX_LIMIT = 512 * 1024
 export const LOCKED_MSG = 'Your saved accounts are in the Mac keychain, and Claude Accounts cannot open it right now. Nothing was changed.'
 
 const utf8Len = (s: string): number => new TextEncoder().encode(s).length
@@ -28,6 +33,18 @@ export function buildAddLine(account: string, service: string, text: string, key
   if (keychain) line += ` "${keychain}"`
 
   return line + '\n'
+}
+
+// The argv form of buildAddLine, for a value over the `-i` line limit. Same encoding.
+export function buildAddArgv(account: string, service: string, text: string, keychain: string | null): string[] {
+  const argv = ['add-generic-password', '-U', '-a', account, '-s', service, '-X', toHex(escapeAscii(text))]
+
+  return keychain ? [...argv, keychain] : argv
+}
+
+// Whether a write with argvOverLimit can store the value: on the stdin line, or else in argv.
+export function fitsKeychain(account: string, service: string, text: string, keychain: string | null): boolean {
+  return utf8Len(buildAddLine(account, service, text, keychain)) <= LINE_LIMIT || toHex(escapeAscii(text)).length <= ARGV_HEX_LIMIT
 }
 
 function classify(stderr: string): string {
@@ -98,10 +115,17 @@ export class SecurityKeychain implements Keychain {
     return fail('keychain_error', 'The keychain could not be read (' + classify(r.stderr) + ').')
   }
 
-  async write(service: string, account: string, text: string): Promise<void> {
-    const line = buildAddLine(account, service, text, this.ctx.cfg.keychain)
-    if (utf8Len(line) > LINE_LIMIT) fail('too_long', 'The value is too long to write safely to the keychain.')
-    const r = await this.runSec(['-i'], line)
+  async write(service: string, account: string, text: string, opts: WriteOptions = {}): Promise<void> {
+    const keychain = this.ctx.cfg.keychain
+    const line = buildAddLine(account, service, text, keychain)
+    let r: { exitCode: number; stdout: string; stderr: string }
+    if (utf8Len(line) <= LINE_LIMIT) {
+      r = await this.runSec(['-i'], line)
+    } else {
+      if (!opts.argvOverLimit || !fitsKeychain(account, service, text, keychain)) fail('too_long', 'The value is too long to write safely to the keychain.')
+      diag('a keychain item is over the security -i line limit; writing it in argv')
+      r = await this.runSec(buildAddArgv(account, service, text, keychain))
+    }
     if (r.exitCode === 36) fail('keychain_locked', LOCKED_MSG)
     if (r.exitCode !== 0) fail('keychain_error', 'The keychain could not be written (' + classify(r.stderr) + ').')
   }
@@ -131,7 +155,7 @@ export class SecurityKeychain implements Keychain {
   }
 
   writeClaudeItemText(text: string): Promise<void> {
-    return this.write(this.ctx.cfg.claudeService, this.ctx.cfg.claudeAccount, text)
+    return this.write(this.ctx.cfg.claudeService, this.ctx.cfg.claudeAccount, text, { argvOverLimit: true })
   }
 
   protected acct(label: string, piece: string): string {

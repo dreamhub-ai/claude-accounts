@@ -168,19 +168,25 @@ export class FakeHost implements Host {
     const account = opt('-a', rest) ?? ''
     const service = opt('-s', rest) ?? ''
     const flagged = new Set<number>()
+    const adding = cmd === 'add-generic-password'
     rest.forEach((x, i) => {
-      if (x === '-a' || x === '-s') {
+      if (x === '-a' || x === '-s' || (adding && (x === '-X' || x === '-w'))) {
         flagged.add(i)
         flagged.add(i + 1)
       }
-      if (x === '-w') flagged.add(i)
+      if (x === '-w' || x === '-U') flagged.add(i)
     })
     const kc = rest.find((_, i) => !flagged.has(i)) ?? null
     const key = this.kcKey(kc, service, account)
-    if (cmd === 'add-generic-password') {
-      const w = opt('-w', rest)
+    if (adding) {
+      const hex = opt('-X', rest)
+      const w = hex !== null ? hexToText(hex) : opt('-w', rest)
       if (w === null) return { exitCode: 1, stdout: '', stderr: 'no value' }
-      this.keychain.set(this.kcKey(null, service, account), w)
+      if (service === this.claudeService) {
+        this.claudeWrites += 1
+        if (this.failClaudeWriteAt === this.claudeWrites) return { exitCode: 1, stdout: '', stderr: 'injected failure' }
+      }
+      this.keychain.set(key, w)
 
       return ok()
     }
