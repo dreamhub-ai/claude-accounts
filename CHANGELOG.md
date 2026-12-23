@@ -3,6 +3,11 @@
 All notable changes to this project are in this file.
 The format follows Keep a Changelog.
 
+## 2.0.8 - 2026-12-23
+
+### Added
+- The band shows each account on its own line with the room left in each limit, for example `● Work  Session 38% left · Weekly 59% left`. With one line only it puts the accounts side by side, and on a narrow screen it shows the bars, as before.
+
 ## 2.0.7 - 2026-12-21
 
 ### Fixed

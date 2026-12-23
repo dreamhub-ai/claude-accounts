@@ -152,6 +152,33 @@ test('renders the band and the pane with fake data', async ($, on) => {
   out.push('=== BAND ===', bandText)
   await band.unmount()
 
+  // With rows to spare, each account gets its own line with its limits spelled out.
+  const bandLines = bandText.split('\n')
+  for (const [name, usage] of [['Work', 'Session 38% left · Weekly 59% left'], ['Home', 'Session 92% left · Weekly 80% left'], ['Spare', 'Session -- · Weekly --']]) {
+    expect(bandLines.some(line => line.includes(name!) && line.includes(usage!))).toBe(true)
+  }
+
+  // With one row, a wide band keeps the labels on one line.
+  await seed($, snapshotOf(accounts, 'work', now))
+  COLS = 140
+  const wide = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 140, maxRows: 1 }, surface: 'terminal' })
+  const wideText = toText((await wide.drawn()) as Node)
+  expect(wideText.split('\n')).toHaveLength(1)
+  for (const usageLabel of ['Session 38% left · Weekly 59% left', 'Session 92% left · Weekly 80% left', 'Session -- · Weekly --']) expect(wideText).toContain(usageLabel)
+  expect([...wideText].length).toBeLessThanOrEqual(140)
+  out.push('=== BAND wide one row ===', wideText)
+  await wide.unmount()
+
+  // With one row and little width, the band falls back to the bars.
+  await seed($, snapshotOf(accounts, 'work', now))
+  COLS = 80
+  const tight = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 80, maxRows: 1 }, surface: 'terminal' })
+  const tightText = toText((await tight.drawn()) as Node)
+  expect(tightText).toContain('▰')
+  expect(tightText).not.toContain('Session')
+  out.push('=== BAND tight one row ===', tightText)
+  await tight.unmount()
+
   // The band is one line per account at any width: no line may be wider than the dock.
   for (const cols of [50, 60, 70, 80]) {
     await seed($, snapshotOf(accounts, 'work', now))
@@ -208,6 +235,16 @@ test('renders the band and the pane with fake data', async ($, on) => {
   for (const w of ['is almost full', 'Undo']) expect(nbText).toContain(w)
   out.push('=== BAND notice ===', nbText)
   await nb.unmount()
+
+  // Three accounts and the notice need four rows. With three, the accounts share one line, so the notice stays.
+  for (const [maxRows, ownLines] of [[4, true], [3, false]] as const) {
+    await seed($, snapshotOf(accounts, 'home', now), {}, DEFAULT_SETTINGS, null, null, notice)
+    const nr = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows }, surface: 'terminal' })
+    const nrText = toText((await nr.drawn()) as Node)
+    expect(nrText).toContain('Undo')
+    expect(nrText.split('\n').filter(line => /Work|Home|Spare/.test(line) && !line.includes('Undo')).length).toBe(ownLines ? 3 : 1)
+    await nr.unmount()
+  }
 
   const flowSeed = (phase: AccountsAddFlow['phase'], errorCode: string | null): AccountsAddFlow => ({ phase, startedAt: now, baselineUuid: null, label: null, errorCode })
   await seed($, snapshotOf(accounts, 'work', now), {}, DEFAULT_SETTINGS, null, flowSeed('signin', null))

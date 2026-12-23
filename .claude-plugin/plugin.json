@@ -1,6 +1,6 @@
 {
   "name": "account-switcher",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "description": "Shows the 5-hour and weekly limits of each of your Claude accounts above the prompt and switches Claude Code to the account with the most room.",
   "types": "./types/index.d.ts",
   "license": "MIT",

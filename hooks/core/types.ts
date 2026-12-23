@@ -585,7 +585,7 @@ export type DoctorResult = {
 }
 
 // core/ops.ts exports these (kc optional: makeKeychain(ctx) when left out), plus checkLabel,
-// makeLabel, saveLogins, VERSION = '2.0.7'. Every function throws HelperError on refusal.
+// makeLabel, saveLogins, VERSION = '2.0.8'. Every function throws HelperError on refusal.
 export type OpsModule = {
   listAccounts: (ctx: Ctx, kc?: Keychain) => Promise<ListResult>
   status: (ctx: Ctx, kc?: Keychain) => Promise<StatusResult>

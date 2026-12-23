@@ -36,7 +36,7 @@ import * as stateMod from './state'
 import * as stores from './stores'
 import { PREV, SAVED, TOKEN, Vault } from './vault'
 
-export const VERSION = '2.0.7'
+export const VERSION = '2.0.8'
 
 const LABEL_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/
 const TOKEN_DAYS = 365

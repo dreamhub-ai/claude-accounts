@@ -9,6 +9,17 @@ import type { RuleUsage } from './lib'
 import { cellBar, isLimitHit, roomPct, roomTone, usageOf } from './lib'
 
 const HINT = ' · click for details'
+// Wide rows spell out each limit, as /usage does; narrower rows fall back to the bars.
+const SESSION = 'Session '
+const WEEKLY = 'Weekly '
+const WINDOW_SEP = ' · '
+const STACK_MAX = 4
+const STACK_NAME_MAX = 24
+const LABELED_STEPS: { name: number; hint: boolean }[] = [
+  { name: 12, hint: true },
+  { name: 12, hint: false },
+  { name: 8, hint: false },
+]
 // Tries these in order: names shrink, the hint goes, then the bars get shorter.
 const CELL_STEPS = [6, 4, 3]
 const NAME_STEPS: { name: number; hint: boolean }[] = [
@@ -84,8 +95,20 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
 
     return roomPct(used)
   }
-  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number): number => {
-    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + cells + 1 + cells)
+  const leftText = (a: AccountsAccount, used: number | undefined): string => {
+    const left = leftOf(a, used)
+
+    return left === null ? '--' : `${left}% left`
+  }
+  const labeledWidth = (a: AccountsAccount): number => {
+    const u = usageFor(a.label)
+
+    const busyMark = busyLabel === a.label ? 1 : 0
+
+    return SESSION.length + leftText(a, u?.fivePct).length + WINDOW_SEP.length + WEEKLY.length + leftText(a, u?.weekPct).length + busyMark
+  }
+  const widthOf = (list: AccountsAccount[], cells: number, nameW: number, hint: boolean, more: number, labeled = false): number => {
+    const body = list.map(a => 2 + Array.from(short(a.name, nameW)).length + 1 + (labeled ? labeledWidth(a) : cells + 1 + cells))
     const sep = (list.length - 1) * 3
 
     return body.reduce((x, y) => x + y, 0) + sep + (more > 0 ? ` · +${more} more`.length : 0) + (hint ? HINT.length : 0)
@@ -96,7 +119,16 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
   let cells = 3
   let nameW = 5
   let hint = false
+  let labeled = false
   let found = false
+  for (const step of LABELED_STEPS) {
+    if (!found && widthOf(snap.accounts, 0, step.name, step.hint, 0, true) <= cols) {
+      found = true
+      labeled = true
+      nameW = step.name
+      hint = step.hint
+    }
+  }
   for (const c of CELL_STEPS) {
     for (const step of NAME_STEPS) {
       if (!found && widthOf(snap.accounts, c, step.name, step.hint, 0) <= cols) {
@@ -128,18 +160,78 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
     return <Text color={roomTone(left)}>{cellBar(left, cells)}</Text>
   }
 
+  const labeledLeft = (a: AccountsAccount, used: number | undefined) => {
+    const left = leftOf(a, used)
+    if (left === null) return <Text dimColor>{leftText(a, used)}</Text>
+
+    return <Text color={roomTone(left)}>{leftText(a, used)}</Text>
+  }
+
+  // One line per account, the usage beside each name, while the rows allow it.
+  // The status rows (notice, add, unsaved, error, sync) come first: the band must not push them out.
+  const statusRows = [notice, addRow, snap.activeUnsaved, err, snap.pendingKeychainSync].filter(x => x !== null && x !== undefined).length
+  const longest = Math.max(...snap.accounts.map(a => Array.from(a.name).length))
+  let stackW = 0
+  let stackHint = false
+  const stackFits = (w: number, h: boolean): boolean =>
+    snap.accounts.every((a, i) => 2 + w + 2 + labeledWidth(a) + (i === 0 && h ? HINT.length : 0) <= cols)
+  if (snap.accounts.length <= STACK_MAX && rows >= snap.accounts.length + statusRows) {
+    for (const w of [Math.min(longest, STACK_NAME_MAX), 12, 8]) {
+      for (const h of [true, false]) {
+        if (stackW === 0 && stackFits(w, h)) {
+          stackW = w
+          stackHint = h
+        }
+      }
+    }
+  }
+  const stacked = stackW > 0
+
+  const stackRows = snap.accounts.map((a, i) => {
+    const u = usageFor(a.label)
+
+    return (
+      <Button plain key={`band-row-${a.label}`} onPress={open}>
+        <Text>
+          <Text color={a.isActive ? 'claude' : undefined} dimColor={!a.isActive}>{a.isActive ? '● ' : '○ '}</Text>
+          <Text bold={a.isActive}>{short(a.name, stackW).padEnd(stackW)}</Text>
+          <Text>{'  '}</Text>
+          <Text dimColor>{SESSION}</Text>
+          {labeledLeft(a, u?.fivePct)}
+          <Text dimColor>{WINDOW_SEP}</Text>
+          <Text dimColor>{WEEKLY}</Text>
+          {labeledLeft(a, u?.weekPct)}
+          {busyLabel === a.label && <Text color="warning">…</Text>}
+          {i === 0 && stackHint && <Text dimColor>{HINT}</Text>}
+        </Text>
+      </Button>
+    )
+  })
+
   const parts = shown.map((a, i) => {
     const u = usageFor(a.label)
 
     return (
       <Text key={`band-${a.label}`}>
-        {i > 0 && <Text dimColor> · </Text>}
+        {i > 0 && <Text dimColor>{labeled ? ' │ ' : ' · '}</Text>}
         <Text color={a.isActive ? 'claude' : undefined} dimColor={!a.isActive}>{a.isActive ? '● ' : '○ '}</Text>
         <Text bold={a.isActive}>{short(a.name, nameW)}</Text>
         <Text> </Text>
-        {bars(a, u?.fivePct)}
-        <Text> </Text>
-        {bars(a, u?.weekPct)}
+        {labeled ? (
+          <Text>
+            <Text dimColor>{SESSION}</Text>
+            {labeledLeft(a, u?.fivePct)}
+            <Text dimColor>{WINDOW_SEP}</Text>
+            <Text dimColor>{WEEKLY}</Text>
+            {labeledLeft(a, u?.weekPct)}
+          </Text>
+        ) : (
+          <Text>
+            {bars(a, u?.fivePct)}
+            <Text> </Text>
+            {bars(a, u?.weekPct)}
+          </Text>
+        )}
         {busyLabel === a.label && <Text color="warning">…</Text>}
       </Text>
     )
@@ -157,13 +249,17 @@ export async function renderBand($: Engine, e: RenderInput<'AbovePrompt'>) {
           <Button key="band-dismiss" label="×" onPress={() => dismissSwitchNotice($)} />
         </Box>
       )}
-      <Button plain key="band-row" onPress={open}>
-        <Text>
-          {parts}
-          {more > 0 && <Text dimColor>{` · +${more} more`}</Text>}
-          {hint && <Text dimColor>{HINT}</Text>}
-        </Text>
-      </Button>
+      {stacked
+        ? stackRows
+        : (
+          <Button plain key="band-row" onPress={open}>
+            <Text>
+              {parts}
+              {more > 0 && <Text dimColor>{` · +${more} more`}</Text>}
+              {hint && <Text dimColor>{HINT}</Text>}
+            </Text>
+          </Button>
+        )}
       {addRow !== null && rows >= 2 && addRow}
       {snap.activeUnsaved && rows >= 2 && (
         <Button plain key="band-unsaved" onPress={open}>

@@ -1658,7 +1658,7 @@ test('file store: a key lives in the vault and the probe reads it', async () => 
 test('file store: doctor', async () => {
   const w = await fileTwo()
   const d = await ops.doctor(w.ctx)
-  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.7'])
+  expect([d.storeKind, d.accounts, d.stores.keychain, d.journalPending, d.version]).toEqual(['file', 2, 'unsupported', false, '2.0.8'])
 })
 
 // ======================================================================================
